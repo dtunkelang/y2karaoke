@@ -387,6 +387,23 @@ def fetch_genius_lyrics_with_singers(title: str, artist: str) -> tuple[Optional[
         slug = re.sub(r'\s+', '-', slug)
         return slug
 
+    from urllib.parse import urlparse
+
+    def add_romanized_urls(url_patterns):
+        new_urls = []
+        for url in url_patterns:
+            if not url.endswith("-lyrics"):
+                continue  # defensive: skip unexpected formats
+            base = url.replace("https://genius.com/", "")
+            base = base[:-len("-lyrics")]
+            romanized_url = (
+                "https://genius.com/"
+                "Genius-romanizations-"
+                f"{base}-romanized-lyrics"
+            )
+            new_urls.append(romanized_url)
+            return url_patterns + new_urls
+
     # Try different URL patterns
     artist_slug = make_slug(artist)
     title_slug = make_slug(clean)
@@ -424,6 +441,9 @@ def fetch_genius_lyrics_with_singers(title: str, artist: str) -> tuple[Optional[
     headers = {
         'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36'
     }
+
+    # Try romanized patterns
+    url_patterns = add_romanized_urls(url_patterns)
 
     soup = None
     for url in url_patterns:

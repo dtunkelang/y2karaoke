@@ -1,14 +1,16 @@
 # y2karaoke
 
-Generate karaoke videos from YouTube URLs with word-by-word highlighting.
+Generate karaoke videos from YouTube URLs or song titles with word-by-word highlighting.
 
 ## Features
 
+- **Smart search**: Use YouTube URLs or just search by song title and artist
 - Downloads audio from YouTube
 - Separates vocals from instrumental using AI (demucs)
-- Fetches synced lyrics when available and uses WhisperX for precise word-level timing
-- Automatically romanizes supported non-Latin lyrics (Korean, Chinese, Japanese) when libraries are available
+- **Hybrid timing system**: Combines synced lyrics (line timing) with WhisperX (word timing) for maximum accuracy
+- **Multi-language support**: Automatically romanizes Japanese, Korean, and Chinese lyrics with proper spacing
 - Renders KaraFun-style karaoke videos with word-by-word highlighting
+- **Smart line splitting**: Automatically breaks long lines for better readability
 - Optional dynamic video backgrounds generated from the original YouTube video
 - Duet-friendly visuals with singer-specific coloring and instrumental-break progress bar
 - **Key shifting** (-12 to +12 semitones) to match your vocal range
@@ -34,8 +36,19 @@ cd y2karaoke
 python3.12 -m venv venv
 source venv/bin/activate  # On Windows: venv\Scripts\activate
 
-# Install dependencies
+# Install in development mode
+pip install -e .
+
+# Or install from requirements.txt
 pip install -r requirements.txt
+```
+
+### Migration from Old Version
+
+If you have an existing installation, run the migration script:
+
+```bash
+python migrate.py
 ```
 
 ### Troubleshooting
@@ -50,40 +63,71 @@ If not, recreate the virtual environment with `python3.12 -m venv venv`.
 
 ## Usage
 
+### New CLI Interface (Recommended)
+
 ```bash
-# Basic usage
-python karaoke.py "https://youtube.com/watch?v=VIDEO_ID" -o output.mp4
+# Basic usage with YouTube URL
+y2karaoke generate "https://youtube.com/watch?v=VIDEO_ID" -o output.mp4
+
+# Or search by song title and artist
+y2karaoke generate "taste sabrina carpenter" -o output.mp4
+
+# Using Python module
+python -m y2karaoke.cli generate "https://youtube.com/watch?v=VIDEO_ID" -o output.mp4
 
 # Adjust timing offset (negative = highlight earlier, positive = later)
-python karaoke.py "https://youtube.com/watch?v=VIDEO_ID" -o output.mp4 --offset -0.5
+y2karaoke generate "https://youtube.com/watch?v=VIDEO_ID" -o output.mp4 --offset -0.5
 
 # Shift key down 3 semitones (for a lower vocal range)
-python karaoke.py "https://youtube.com/watch?v=VIDEO_ID" -o output.mp4 --key -3
+y2karaoke generate "https://youtube.com/watch?v=VIDEO_ID" -o output.mp4 --key -3
 
 # Slow down to 80% speed (great for learning)
-python karaoke.py "https://youtube.com/watch?v=VIDEO_ID" -o output.mp4 --tempo 0.8
+y2karaoke generate "https://youtube.com/watch?v=VIDEO_ID" -o output.mp4 --tempo 0.8
 
 # Skip the first 8 seconds of audio (e.g., to remove a long intro)
-python karaoke.py "https://youtube.com/watch?v=VIDEO_ID" -o output.mp4 --audio-start 8
+y2karaoke generate "https://youtube.com/watch?v=VIDEO_ID" -o output.mp4 --audio-start 8
 
 # Use dynamic video backgrounds from the original YouTube video
-python karaoke.py "https://youtube.com/watch?v=VIDEO_ID" -o output.mp4 --backgrounds
+y2karaoke generate "https://youtube.com/watch?v=VIDEO_ID" -o output.mp4 --backgrounds
 
 # Use lyrics from a different title/artist (e.g., cover of an original)
-python karaoke.py "https://youtube.com/watch?v=VIDEO_ID" -o output.mp4 \
-  --lyrics-title "Aucun Express" --lyrics-artist "Alain Bashung"
+y2karaoke generate "https://youtube.com/watch?v=VIDEO_ID" -o output.mp4 \
+  --lyrics-title "Song Title" --lyrics-artist "Artist Name"
 
 # Combine options: shift key up, slow down, adjust timing
-python karaoke.py "https://youtube.com/watch?v=VIDEO_ID" -o output.mp4 --key +2 --tempo 0.9 --offset -0.5
+y2karaoke generate "https://youtube.com/watch?v=VIDEO_ID" -o output.mp4 --key +2 --tempo 0.9 --offset -0.5
 
 # Force reprocess (ignore cache)
-python karaoke.py "https://youtube.com/watch?v=VIDEO_ID" -o output.mp4 --force
+y2karaoke generate "https://youtube.com/watch?v=VIDEO_ID" -o output.mp4 --force
 
 # Upload to YouTube after rendering (unlisted link)
-python karaoke.py "https://youtube.com/watch?v=VIDEO_ID" -o output.mp4 --upload
+y2karaoke generate "https://youtube.com/watch?v=VIDEO_ID" -o output.mp4 --upload
 
 # Skip the upload prompt (for scripts/batch mode)
-python karaoke.py "https://youtube.com/watch?v=VIDEO_ID" -o output.mp4 --no-upload
+y2karaoke generate "https://youtube.com/watch?v=VIDEO_ID" -o output.mp4 --no-upload
+```
+
+### Cache Management
+
+```bash
+# Show cache statistics
+y2karaoke cache stats
+
+# Clean up old files (older than 30 days)
+y2karaoke cache cleanup --days 30
+
+# Clear cache for specific video
+y2karaoke cache clear VIDEO_ID
+```
+
+### Legacy Interface (Backward Compatible)
+
+```bash
+# Basic usage (same as before)
+python karaoke.py "https://youtube.com/watch?v=VIDEO_ID" -o output.mp4
+
+# All old options still work
+python karaoke.py "https://youtube.com/watch?v=VIDEO_ID" -o output.mp4 --offset -0.5 --key -3 --tempo 0.8
 ```
 
 ### Options
@@ -154,25 +198,26 @@ For debugging or experimenting with individual steps, you can run the core modul
 
 1. **Download**: Downloads audio from YouTube using yt-dlp
 2. **Separate**: Removes vocals using demucs AI model, keeps instrumental
-3. **Lyrics**: Fetches lyrics text from online sources when available and uses WhisperX-based transcription and forced alignment on the vocal track for robust word-level timing.
+3. **Lyrics**: Fetches synced lyrics when available and combines them with WhisperX transcription for hybrid alignment - synced lyrics provide accurate line timing, WhisperX provides precise word-level timing
 4. **Audio Effects**: Applies key shift and/or tempo changes (if requested)
 5. **Render**: Creates video with word-by-word highlighting, lyrics timing adjusted to match tempo
 
 ## International lyrics and romanization
 
-For songs with non-Latin scripts, y2karaoke can optionally romanize lyrics before rendering:
+For songs with non-Latin scripts, y2karaoke automatically romanizes lyrics before rendering:
 
 - **Korean (Hangul)**: Romanized using `korean-romanizer` (Revised Romanization style) when available.
 - **Chinese (Han characters)**: Romanized to **pinyin without tone marks** using `pypinyin`, while leaving non-Chinese text untouched.
-- **Japanese (hiragana/katakana/kanji)**: Romanized to **romaji** using `pykakasi`, preserving non-Japanese parts of the line.
+- **Japanese (hiragana/katakana/kanji)**: Romanized to **romaji** using `pykakasi`, preserving word boundaries and spacing.
 
-Romanization is **best-effort** and only applied when the corresponding libraries are installed. If a provider already returns romanized lyrics (e.g., pinyin/romaji lines), those are kept as-is. Advanced users who prefer original scripts can disable romanization by editing `lyrics.py` to skip or remove calls to `romanize_line`.
+Romanization is **best-effort** and only applied when the corresponding libraries are installed. If synced lyrics are in non-Latin scripts but Genius has romanized versions, the system will automatically romanize the synced lyrics to match for optimal hybrid alignment.
 
 ## Video Style
 
 - 1920x1080 resolution at 30fps
 - Dark gradient background (blue to purple) by default, or dynamic video backgrounds when `--backgrounds` is enabled
-- Two lines visible at a time
+- Four lines visible at a time with smart scrolling
+- Long lines automatically split for better readability (75% screen width threshold)
 - Current and already-sung words highlighted in gold (KaraFun-style — they stay gold once sung)
 - White for upcoming words on the current and next line
 - Optional singer-specific colors in duet songs
