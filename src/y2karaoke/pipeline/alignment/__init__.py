@@ -4,16 +4,14 @@ Public orchestration entrypoints for timing evaluation and Whisper-based
 alignment.
 """
 
-from ...core.timing_evaluator import (
-    evaluate_timing,
-    compare_sources,
-    select_best_source,
-    print_comparison_report,
-)
-from ...core.whisper_integration import (
-    transcribe_vocals,
-    correct_timing_with_whisper,
+from ...core.components.alignment import (
     align_lrc_text_to_whisper_timings,
+    compare_sources,
+    correct_timing_with_whisper,
+    evaluate_timing,
+    print_comparison_report,
+    select_best_source,
+    transcribe_vocals,
 )
 
 __all__ = [
